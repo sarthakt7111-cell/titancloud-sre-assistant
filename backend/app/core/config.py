@@ -19,17 +19,19 @@ class Settings:
     API_V1_STR: str = "/api"
     
     # Environment & Host
-    ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
+    IS_VERCEL: bool = os.getenv("VERCEL") == "1"
+    ENVIRONMENT: str = os.getenv("ENVIRONMENT", "production" if os.getenv("VERCEL") == "1" else "development")
     HOST: str = os.getenv("HOST", "0.0.0.0")
     PORT: int = int(os.getenv("PORT", "8000"))
     
     # Gemini API Key
     _gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
     
-    # Paths
-    PERSIST_DIR: str = str(ROOT_DIR / "chroma_db")
+    # Paths (use /tmp on Vercel where repo filesystem is read-only)
+    PERSIST_DIR: str = "/tmp/titancloud_chroma" if os.getenv("VERCEL") == "1" else str(ROOT_DIR / "chroma_db")
     DATA_DIR: str = str(ROOT_DIR / "data")
-    DB_PATH: str = str(ROOT_DIR / "titancloud.db")
+    UPLOAD_DIR: str = "/tmp/titancloud_uploads" if os.getenv("VERCEL") == "1" else str(ROOT_DIR / "data")
+    DB_PATH: str = "/tmp/titancloud.db" if os.getenv("VERCEL") == "1" else str(ROOT_DIR / "titancloud.db")
     
     # RAG Settings
     EMBEDDING_MODEL_NAME: str = os.getenv("EMBEDDING_MODEL_NAME", "all-MiniLM-L6-v2")
@@ -62,7 +64,9 @@ For questions requiring current external information, such as stock prices, clea
     def set_gemini_api_key(self, key: str):
         self._gemini_api_key = key.strip()
         os.environ["GEMINI_API_KEY"] = self._gemini_api_key
-        # Optionally persist to .env
+        if self.IS_VERCEL:
+            return
+        # Optionally persist to .env in local development
         try:
             lines = []
             key_written = False

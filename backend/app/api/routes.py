@@ -86,8 +86,8 @@ async def upload_document(file: UploadFile = File(...)):
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
         
-    os.makedirs(settings.DATA_DIR, exist_ok=True)
-    saved_path = os.path.join(settings.DATA_DIR, file.filename)
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+    saved_path = os.path.join(settings.UPLOAD_DIR, file.filename)
     
     # Check for existing document with same filename
     existing_docs = get_all_documents()

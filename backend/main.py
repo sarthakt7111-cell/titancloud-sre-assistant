@@ -15,24 +15,26 @@ logging.basicConfig(
 )
 logger = logging.getLogger("titancloud")
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup sequence
+_initialized = False
+
+def ensure_initialized():
+    global _initialized
+    if _initialized:
+        return
     logger.info("Initializing TitanCloud SRE Assistant backend...")
-    
-    # 1. Initialize SQLite Database
     init_db()
     logger.info("Database initialized.")
-    
-    # 2. Initialize Chroma Vector Service
+
     vector_svc = get_vector_service()
     logger.info(f"Vector DB ready. Existing chunk count: {vector_svc.count()}")
-    
-    # 3. Auto-index default runbook if available and not yet indexed
+
     default_pdf = os.path.join(settings.DATA_DIR, "titancloud_sre_incident_runbook_50p.pdf")
     if os.path.exists(default_pdf):
         docs = get_all_documents()
-        already_indexed = any(d["filename"] == "titancloud_sre_incident_runbook_50p.pdf" and d["status"] == "indexed" for d in docs)
+        already_indexed = any(
+            d["filename"] == "titancloud_sre_incident_runbook_50p.pdf" and d["status"] == "indexed"
+            for d in docs
+        )
         if not already_indexed or vector_svc.count() == 0:
             logger.info("Auto-indexing default 50-page TitanCloud SRE Incident Runbook...")
             try:
@@ -42,7 +44,11 @@ async def lifespan(app: FastAPI):
                 logger.error(f"Error auto-indexing default runbook: {e}")
         else:
             logger.info("Default runbook already indexed.")
-            
+    _initialized = True
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    ensure_initialized()
     yield
     logger.info("TitanCloud SRE Assistant backend shutting down.")
 
@@ -61,6 +67,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def init_on_cold_start(request, call_next):
+    ensure_initialized()
+    return await call_next(request)
 
 # Mount API routes
 app.include_router(api_router, prefix=settings.API_V1_STR)
